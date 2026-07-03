@@ -1,0 +1,111 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Añadir aire acondicionado Daitsu",
+        "description": "Controla un aire Daitsu (protocolo Gree) por infrarrojos a través de un blaster ya integrado como entidad remote. Ejemplos previstos: «Aire Dormitorio» con un blaster Tuya (localtuya_rc) y formato tuya_raw; «Aire Salón» con un Broadlink RM y formato broadlink_b64.",
+        "data": {
+          "name": "Nombre",
+          "remote_entity": "Blaster IR (entidad remote)",
+          "formato": "Formato del código IR"
+        },
+        "data_description": {
+          "name": "Nombre del dispositivo (p. ej. Aire Dormitorio).",
+          "remote_entity": "Entidad remote que emitirá las tramas IR.",
+          "formato": "tuya_raw para blasters Tuya/localtuya_rc, broadlink_b64 para Broadlink."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Ya existe un aire configurado con ese nombre."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opciones del aire Daitsu",
+        "description": "Reconfigura el blaster IR o el formato del código.",
+        "data": {
+          "remote_entity": "Blaster IR (entidad remote)",
+          "formato": "Formato del código IR"
+        }
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "turbo": {
+        "name": "Turbo"
+      },
+      "xfan": {
+        "name": "X-Fan"
+      },
+      "light": {
+        "name": "Luz"
+      },
+      "sleep": {
+        "name": "Sueño"
+      }
+    }
+  },
+  "services": {
+    "set_state": {
+      "name": "Fijar estado",
+      "description": "Aplica sobre el estado actual del aire todos los campos indicados y emite UNA sola trama IR. Armar o cancelar un temporizador emite siempre, aunque el aire esté apagado.",
+      "fields": {
+        "power": {
+          "name": "Encendido",
+          "description": "Encender (true) o apagar (false) el aire. Prevalece sobre el modo."
+        },
+        "hvac_mode": {
+          "name": "Modo",
+          "description": "Modo de funcionamiento. Cualquier modo distinto de «off» enciende el aire."
+        },
+        "temperature": {
+          "name": "Temperatura",
+          "description": "Temperatura objetivo en grados Celsius (en modo auto el protocolo fuerza 25)."
+        },
+        "fan_mode": {
+          "name": "Ventilador",
+          "description": "Velocidad del ventilador (en modo seco el protocolo fuerza «bajo»)."
+        },
+        "swing_mode": {
+          "name": "Oscilación",
+          "description": "Posición u oscilación de la lama vertical."
+        },
+        "turbo": {
+          "name": "Turbo",
+          "description": "Activar o desactivar el modo turbo."
+        },
+        "xfan": {
+          "name": "X-Fan",
+          "description": "Secado interno del equipo al apagar (anti-moho)."
+        },
+        "light": {
+          "name": "Luz",
+          "description": "Luz del display del aire."
+        },
+        "sleep": {
+          "name": "Sueño",
+          "description": "Modo sueño (ajuste nocturno progresivo)."
+        },
+        "timer_on": {
+          "name": "Temporizador de encendido",
+          "description": "Hora a la que el aire se encenderá solo (timer del propio equipo). Si la hora ya ha pasado hoy se programa para mañana (máximo 24 h). En YAML escribe la hora entre comillas (\"07:30:00\"): sin comillas, YAML la convierte en un número."
+        },
+        "timer_off": {
+          "name": "Temporizador de apagado",
+          "description": "Hora a la que el aire se apagará solo (timer del propio equipo). Si la hora ya ha pasado hoy se programa para mañana (máximo 24 h). En YAML escribe la hora entre comillas (\"23:45:00\"): sin comillas, YAML la convierte en un número."
+        },
+        "cancelar_timer_on": {
+          "name": "Cancelar temporizador de encendido",
+          "description": "Cancela el temporizador de encendido pendiente (emite siempre)."
+        },
+        "cancelar_timer_off": {
+          "name": "Cancelar temporizador de apagado",
+          "description": "Cancela el temporizador de apagado pendiente (emite siempre)."
+        }
+      }
+    }
+  }
+}

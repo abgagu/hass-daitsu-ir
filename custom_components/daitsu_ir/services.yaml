@@ -1,0 +1,139 @@
+set_state:
+  name: Fijar estado
+  description: >-
+    Aplica sobre el estado actual del aire todos los campos indicados y emite
+    UNA sola trama IR. Si el resultado es apagado, se emite el frame de
+    apagado con los bits actuales de X-Fan y luz.
+  target:
+    entity:
+      integration: daitsu_ir
+      domain: climate
+  fields:
+    power:
+      name: Encendido
+      description: Encender (true) o apagar (false) el aire. Prevalece sobre el modo.
+      required: false
+      example: true
+      selector:
+        boolean:
+    hvac_mode:
+      name: Modo
+      description: Modo de funcionamiento. Cualquier modo distinto de "off" enciende el aire.
+      required: false
+      example: cool
+      selector:
+        select:
+          options:
+            - "off"
+            - "auto"
+            - "cool"
+            - "dry"
+            - "fan_only"
+            - "heat"
+    temperature:
+      name: Temperatura
+      description: Temperatura objetivo en grados Celsius (en modo auto el protocolo fuerza 25).
+      required: false
+      example: 24
+      selector:
+        number:
+          min: 16
+          max: 30
+          step: 1
+          unit_of_measurement: "°C"
+    fan_mode:
+      name: Ventilador
+      description: Velocidad del ventilador (en modo seco el protocolo fuerza "bajo").
+      required: false
+      example: auto
+      selector:
+        select:
+          options:
+            - "auto"
+            - "bajo"
+            - "medio"
+            - "alto"
+    swing_mode:
+      name: Oscilacion
+      description: Posicion u oscilacion de la lama vertical.
+      required: false
+      example: oscilar
+      selector:
+        select:
+          options:
+            - "oscilar"
+            - "arriba"
+            - "medio-arriba"
+            - "medio"
+            - "medio-abajo"
+            - "abajo"
+    turbo:
+      name: Turbo
+      description: Activar o desactivar el modo turbo.
+      required: false
+      example: false
+      selector:
+        boolean:
+    xfan:
+      name: X-Fan
+      description: Secado interno del equipo al apagar (anti-moho).
+      required: false
+      example: true
+      selector:
+        boolean:
+    light:
+      name: Luz
+      description: Luz del display del aire.
+      required: false
+      example: true
+      selector:
+        boolean:
+    sleep:
+      name: Sueño
+      description: Modo sueño (ajuste nocturno progresivo).
+      required: false
+      example: false
+      selector:
+        boolean:
+    timer_on:
+      name: Temporizador de encendido
+      description: >-
+        Hora a la que el aire se encenderá solo (timer del propio equipo).
+        Si la hora ya ha pasado hoy se programa para mañana (máximo 24 h).
+        Armar el timer emite siempre, aunque el aire esté apagado.
+        En YAML escribe la hora entre comillas ("07:30:00"): sin comillas,
+        YAML la convierte en un número.
+      required: false
+      example: "07:30:00"
+      selector:
+        time:
+    timer_off:
+      name: Temporizador de apagado
+      description: >-
+        Hora a la que el aire se apagará solo (timer del propio equipo).
+        Si la hora ya ha pasado hoy se programa para mañana (máximo 24 h).
+        Armar el timer emite siempre, aunque el aire esté apagado.
+        En YAML escribe la hora entre comillas ("23:45:00"): sin comillas,
+        YAML la convierte en un número.
+      required: false
+      example: "23:45:00"
+      selector:
+        time:
+    cancelar_timer_on:
+      name: Cancelar temporizador de encendido
+      description: >-
+        Cancela el temporizador de encendido pendiente. Emite siempre (la
+        trama sin timer también lo cancela en el propio aire).
+      required: false
+      example: true
+      selector:
+        boolean:
+    cancelar_timer_off:
+      name: Cancelar temporizador de apagado
+      description: >-
+        Cancela el temporizador de apagado pendiente. Emite siempre (la
+        trama sin timer también lo cancela en el propio aire).
+      required: false
+      example: true
+      selector:
+        boolean:

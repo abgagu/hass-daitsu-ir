@@ -1,0 +1,15 @@
+{
+  "domain": "daitsu_ir",
+  "name": "Daitsu IR",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [
+    "remote"
+  ],
+  "documentation": "https://github.com/OWNER/hass-daitsu-ir",
+  "integration_type": "device",
+  "iot_class": "assumed_state",
+  "requirements": [],
+  "version": "1.0.0",
+  "issue_tracker": "https://github.com/OWNER/hass-daitsu-ir/issues"
+}
