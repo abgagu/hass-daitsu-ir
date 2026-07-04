@@ -14,7 +14,7 @@
 
   const CARD_TAG = "daitsu-remote-card";
   const EDITOR_TAG = "daitsu-remote-card-editor";
-  const CARD_VERSION = "1.2.0";
+  const CARD_VERSION = "1.2.1";
 
   // translation_key de los switch hermanos que define la integración daitsu_ir
   const SWITCH_KEYS = ["turbo", "xfan", "light", "sleep"];
@@ -678,8 +678,8 @@
               <button class="btn toggle" id="swLight" title="Luz del panel">LUZ</button>
             </div>
             <div class="row two">
-              <button class="btn toggle" id="tmrOn" title="Temporizador de encendido">T.ON</button>
-              <button class="btn toggle" id="tmrOff" title="Temporizador de apagado (se repite cada día hasta quitarlo)">T.OFF</button>
+              <button class="btn toggle" id="tmrOn" title="Temporizador de encendido: pulsa para programarlo; activo, pulsar lo desactiva">T.ON</button>
+              <button class="btn toggle" id="tmrOff" title="Temporizador de apagado (se repite cada día): pulsa para programarlo; activo, pulsar lo desactiva">T.OFF</button>
             </div>
             <div class="timer-edit" id="timerEdit" hidden>
               <span class="timer-edit-label" id="timerEditLabel"></span>
@@ -884,6 +884,13 @@
         this._closeTimerEdit();
         return;
       }
+      // Como el mando físico: si el timer está armado, la pulsación lo
+      // desactiva directamente; si no, abre el selector de hora.
+      if (this._timerIso(kind)) {
+        this._removeTimer(kind);
+        this._haptic();
+        return;
+      }
       const r = this._refs;
       this._timerEdit = kind;
       r.timerEditLabel.textContent =
@@ -926,13 +933,13 @@
       this._closeTimerEdit();
     }
 
-    _removeTimer() {
-      const kind = this._timerEdit;
+    _removeTimer(kind = this._timerEdit) {
       if (!kind) return;
       const data = {};
       data[kind === "on" ? "cancelar_timer_on" : "cancelar_timer_off"] = true;
       this._call("daitsu_ir", "set_state", data);
-      this._closeTimerEdit();
+      // Solo cierra el panel si estaba editando este mismo timer
+      if (this._timerEdit === kind) this._closeTimerEdit();
     }
 
     _moreInfo() {
