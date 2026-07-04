@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, time, timedelta
 from functools import partial
 
 from homeassistant.config_entries import ConfigEntry
@@ -33,6 +33,21 @@ PLATFORMS: list[Platform] = [Platform.CLIMATE, Platform.SWITCH]
 type DaitsuConfigEntry = ConfigEntry[DaitsuState]
 
 
+def proxima_ocurrencia(hora: time) -> datetime:
+    """Proxima ocurrencia local de HH:MM (si ya paso hoy, sera manana).
+
+    Se construye con datetime.combine sobre la fecha destino para que la
+    hora sea de reloj de pared tambien en los cambios horarios (sumar
+    timedelta a un aware desplazaria la hora una noche al ano).
+    """
+    now = dt_util.now()
+    hora = hora.replace(second=0, microsecond=0)
+    target = datetime.combine(now.date(), hora, tzinfo=now.tzinfo)
+    if target <= now:
+        target = datetime.combine(now.date() + timedelta(days=1), hora, tzinfo=now.tzinfo)
+    return target
+
+
 class DaitsuState:
     """Estado compartido entre el climate y los switches de un mismo AA.
 
@@ -51,6 +66,10 @@ class DaitsuState:
         # Timers a hora concreta (datetime local aware) o None si no armados
         self.timer_on_at: datetime | None = None
         self.timer_off_at: datetime | None = None
+        # Memoria de horas como en el mando fisico: la ultima hora configurada
+        # de cada timer persiste aunque el timer se desarme o se cancele
+        self.timer_on_hora: time | None = None
+        self.timer_off_hora: time | None = None
         self._timer_unsubs: dict[str, Callable[[], None] | None] = {
             "on": None,
             "off": None,
@@ -86,7 +105,11 @@ class DaitsuState:
 
     @callback
     def _clear_timer(self, kind: str) -> None:
-        """Cancela el callback programado y limpia el target ("on"/"off")."""
+        """Cancela el callback programado y limpia el target ("on"/"off").
+
+        La hora configurada (timer_*_hora) NO se borra: como en el mando
+        fisico, se recuerda para el proximo armado.
+        """
         unsub = self._timer_unsubs[kind]
         if unsub is not None:
             unsub()
@@ -95,12 +118,29 @@ class DaitsuState:
 
     @callback
     def _schedule_timer(self, kind: str, target: datetime) -> None:
-        """Arma un timer: guarda el target y programa el vuelco optimista."""
+        """Arma un timer: guarda el target/hora y programa el vuelco optimista."""
         self._clear_timer(kind)
         setattr(self, f"timer_{kind}_at", target)
+        setattr(
+            self,
+            f"timer_{kind}_hora",
+            dt_util.as_local(target).time().replace(second=0, microsecond=0),
+        )
         self._timer_unsubs[kind] = async_track_point_in_time(
             self.hass, partial(self._handle_timer_fired, kind), target
         )
+
+    @callback
+    def _expire_timer(self, kind: str) -> None:
+        """Descarta el armado de un timer que ya ha vencido.
+
+        Como en el mando fisico: el T-ON es de un solo uso (se desarma, pero
+        su hora queda recordada) y el T-OFF es recurrente (se rearma a la
+        misma hora del dia siguiente hasta que el usuario lo cancele).
+        """
+        self._clear_timer(kind)
+        if kind == "off" and self.timer_off_hora is not None:
+            self._schedule_timer("off", proxima_ocurrencia(self.timer_off_hora))
 
     @callback
     def _handle_timer_fired(self, kind: str, _now: datetime) -> None:
@@ -108,6 +148,7 @@ class DaitsuState:
         self._timer_unsubs[kind] = None
         setattr(self, f"timer_{kind}_at", None)
         self.settings["power"] = kind == "on"
+        self._expire_timer(kind)
         _LOGGER.debug("Timer %s del AC vencido: power=%s (sin emitir IR)",
                       kind, self.settings["power"])
         self.async_notify_listeners()
@@ -129,7 +170,7 @@ class DaitsuState:
             target: datetime | None = getattr(self, f"timer_{kind}_at")
             if target is not None and target <= now:
                 vencidos.append((target, kind))
-                self._clear_timer(kind)
+                self._expire_timer(kind)
         if vencidos:
             _, kind = max(vencidos)
             self.settings["power"] = kind == "on"
@@ -141,20 +182,21 @@ class DaitsuState:
     def _timer_deltas(self) -> tuple[int | None, int | None]:
         """Deltas en minutos hasta cada target, redondeados al minuto.
 
-        Los targets vencidos ya se limpiaron en _expire_due_timers (aqui solo
+        Los targets vencidos ya se trataron en _expire_due_timers (aqui solo
         puede quedar el caso limite de vencer entre el sweep y la emision, que
-        se limpia sin tocar power: un cambio explicito del usuario prevalece).
-        El delta se acota a 1..TIMER_MAX_MINUTOS para no invalidar la trama en
-        los bordes (target dentro del minuto en curso o a 24 h exactas).
+        se descarta/rearma sin tocar power: un cambio explicito del usuario
+        prevalece). El delta se acota a 1..TIMER_MAX_MINUTOS para no invalidar
+        la trama en los bordes (target dentro del minuto en curso o a 24 h,
+        p. ej. un T-OFF recien rearmado para el dia siguiente).
         """
         now = dt_util.now()
         deltas: dict[str, int | None] = {}
         for kind in ("on", "off"):
             target: datetime | None = getattr(self, f"timer_{kind}_at")
+            if target is not None and target <= now:
+                self._expire_timer(kind)  # off recurrente: rearma a manana
+                target = getattr(self, f"timer_{kind}_at")
             if target is None:
-                deltas[kind] = None
-            elif target <= now:
-                self._clear_timer(kind)
                 deltas[kind] = None
             else:
                 minutos = round((target - now).total_seconds() / 60)
@@ -203,16 +245,24 @@ class DaitsuState:
         *,
         timer_on_at: datetime | None = None,
         timer_off_at: datetime | None = None,
+        timer_on_hora: time | None = None,
+        timer_off_hora: time | None = None,
     ) -> None:
         """Restaura ajustes (tras un reinicio) sin emitir IR y notifica.
 
         Los timers vigentes se reprograman (callback optimista) sin emitir:
-        el AC ya los tiene armados de antes del reinicio.
+        el AC ya los tiene armados de antes del reinicio. Las horas
+        recordadas se restauran primero; si el timer viene ademas armado,
+        _schedule_timer las sobreescribe con la hora del target (coherente).
         """
         async with self.lock:
             self._apply_changes(changes)
             if last_on_mode in MODE_TO_CODE:
                 self.last_on_mode = last_on_mode
+            if timer_on_hora is not None:
+                self.timer_on_hora = timer_on_hora
+            if timer_off_hora is not None:
+                self.timer_off_hora = timer_off_hora
             if timer_on_at is not None:
                 self._schedule_timer("on", timer_on_at)
             if timer_off_at is not None:
@@ -240,7 +290,10 @@ class DaitsuState:
         force_emit (servicio set_state) emite siempre.
 
         Timers: armar o cancelar un timer emite SIEMPRE (es una operacion de
-        timer, como en el mando, aunque el AC este apagado). Mientras haya
+        timer, como en el mando, aunque el AC este apagado). El T-ON es de un
+        solo uso; el T-OFF es recurrente (al vencer se rearma para el dia
+        siguiente hasta que se cancele) y ambas horas quedan recordadas
+        aunque el timer se desarme, como en el mando fisico. Mientras haya
         algun timer armado, toda trama emitida sale en forma doble (2
         paquetes) con los deltas recalculados: una trama plana cancelaria el
         timer pendiente en el AC. Ademas, con timer armado se emite TAMBIEN

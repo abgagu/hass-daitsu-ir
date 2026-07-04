@@ -91,19 +91,19 @@
         },
         "timer_on": {
           "name": "Temporizador de encendido",
-          "description": "Hora a la que el aire se encenderá solo (timer del propio equipo). Si la hora ya ha pasado hoy se programa para mañana (máximo 24 h). En YAML escribe la hora entre comillas (\"07:30:00\"): sin comillas, YAML la convierte en un número."
+          "description": "Hora a la que el aire se encenderá solo (timer del propio equipo). Si la hora ya ha pasado hoy se programa para mañana (máximo 24 h). Es de un solo uso: al dispararse se desarma (la hora queda recordada). En YAML escribe la hora entre comillas (\"07:30:00\"): sin comillas, YAML la convierte en un número."
         },
         "timer_off": {
           "name": "Temporizador de apagado",
-          "description": "Hora a la que el aire se apagará solo (timer del propio equipo). Si la hora ya ha pasado hoy se programa para mañana (máximo 24 h). En YAML escribe la hora entre comillas (\"23:45:00\"): sin comillas, YAML la convierte en un número."
+          "description": "Hora a la que el aire se apagará solo (timer del propio equipo). Si la hora ya ha pasado hoy se programa para mañana (máximo 24 h). Es recurrente, como en el mando: se repite cada día a esa hora hasta que se cancele. En YAML escribe la hora entre comillas (\"23:45:00\"): sin comillas, YAML la convierte en un número."
         },
         "cancelar_timer_on": {
           "name": "Cancelar temporizador de encendido",
-          "description": "Cancela el temporizador de encendido pendiente (emite siempre)."
+          "description": "Cancela el temporizador de encendido pendiente; la hora configurada queda recordada (emite siempre)."
         },
         "cancelar_timer_off": {
           "name": "Cancelar temporizador de apagado",
-          "description": "Cancela el temporizador de apagado pendiente (emite siempre)."
+          "description": "Cancela el temporizador de apagado pendiente y su repetición diaria; la hora configurada queda recordada (emite siempre)."
         }
       }
     }

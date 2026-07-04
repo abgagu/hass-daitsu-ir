@@ -100,9 +100,10 @@ set_state:
       description: >-
         Hora a la que el aire se encenderá solo (timer del propio equipo).
         Si la hora ya ha pasado hoy se programa para mañana (máximo 24 h).
-        Armar el timer emite siempre, aunque el aire esté apagado.
-        En YAML escribe la hora entre comillas ("07:30:00"): sin comillas,
-        YAML la convierte en un número.
+        Es de un solo uso: al dispararse se desarma (la hora queda
+        recordada). Armar el timer emite siempre, aunque el aire esté
+        apagado. En YAML escribe la hora entre comillas ("07:30:00"): sin
+        comillas, YAML la convierte en un número.
       required: false
       example: "07:30:00"
       selector:
@@ -112,9 +113,10 @@ set_state:
       description: >-
         Hora a la que el aire se apagará solo (timer del propio equipo).
         Si la hora ya ha pasado hoy se programa para mañana (máximo 24 h).
-        Armar el timer emite siempre, aunque el aire esté apagado.
-        En YAML escribe la hora entre comillas ("23:45:00"): sin comillas,
-        YAML la convierte en un número.
+        Es recurrente, como en el mando: se repite cada día a esa hora
+        hasta que se cancele. Armar el timer emite siempre, aunque el aire
+        esté apagado. En YAML escribe la hora entre comillas ("23:45:00"):
+        sin comillas, YAML la convierte en un número.
       required: false
       example: "23:45:00"
       selector:
@@ -122,8 +124,9 @@ set_state:
     cancelar_timer_on:
       name: Cancelar temporizador de encendido
       description: >-
-        Cancela el temporizador de encendido pendiente. Emite siempre (la
-        trama sin timer también lo cancela en el propio aire).
+        Cancela el temporizador de encendido pendiente (la hora configurada
+        queda recordada). Emite siempre (la trama sin timer también lo
+        cancela en el propio aire).
       required: false
       example: true
       selector:
@@ -131,8 +134,9 @@ set_state:
     cancelar_timer_off:
       name: Cancelar temporizador de apagado
       description: >-
-        Cancela el temporizador de apagado pendiente. Emite siempre (la
-        trama sin timer también lo cancela en el propio aire).
+        Cancela el temporizador de apagado pendiente y su repetición diaria
+        (la hora configurada queda recordada). Emite siempre (la trama sin
+        timer también lo cancela en el propio aire).
       required: false
       example: true
       selector:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from datetime import datetime, time, timedelta
+from datetime import datetime, time
 from typing import Any
 
 import voluptuous as vol
@@ -22,11 +22,13 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from . import DaitsuConfigEntry, DaitsuState
+from . import DaitsuConfigEntry, DaitsuState, proxima_ocurrencia
 from .const import (
     ATTR_LAST_ON_OPERATION,
     ATTR_TIMER_OFF,
+    ATTR_TIMER_OFF_HORA,
     ATTR_TIMER_ON,
+    ATTR_TIMER_ON_HORA,
     FAN_MODES,
     MAX_TEMP,
     MIN_TEMP,
@@ -89,15 +91,6 @@ def _parse_hora_timer(campo: str, valor: str) -> time:
     return parsed
 
 
-def _proxima_ocurrencia(hora: time) -> datetime:
-    """Proxima ocurrencia local de HH:MM (si ya paso hoy, sera manana)."""
-    now = dt_util.now()
-    target = now.replace(hour=hora.hour, minute=hora.minute, second=0, microsecond=0)
-    if target <= now:
-        target += timedelta(days=1)
-    return target
-
-
 def _timer_restaurado(attrs: Mapping[str, Any], key: str) -> datetime | None:
     """Parsea el ISO8601 del atributo restaurado (datetime local aware).
 
@@ -111,6 +104,14 @@ def _timer_restaurado(attrs: Mapping[str, Any], key: str) -> datetime | None:
     if parsed is None:
         return None
     return dt_util.as_local(parsed)
+
+
+def _hora_restaurada(attrs: Mapping[str, Any], key: str) -> time | None:
+    """Parsea la hora recordada ("HH:MM") del atributo restaurado."""
+    raw = attrs.get(key)
+    if not isinstance(raw, str):
+        return None
+    return dt_util.parse_time(raw)
 
 
 async def async_setup_entry(
@@ -164,11 +165,20 @@ class DaitsuClimate(ClimateEntity, RestoreEntity):
         self._attr_swing_mode = s["swing"]
         timer_on_at = self._shared.timer_on_at
         timer_off_at = self._shared.timer_off_at
+        timer_on_hora = self._shared.timer_on_hora
+        timer_off_hora = self._shared.timer_off_hora
         self._attr_extra_state_attributes = {
             **{key: s[key] for key in SWITCH_KEYS},
             ATTR_LAST_ON_OPERATION: self._shared.last_on_mode,
             ATTR_TIMER_ON: timer_on_at.isoformat() if timer_on_at else None,
             ATTR_TIMER_OFF: timer_off_at.isoformat() if timer_off_at else None,
+            # Horas recordadas (memoria del mando): persisten desarmadas
+            ATTR_TIMER_ON_HORA: (
+                timer_on_hora.strftime("%H:%M") if timer_on_hora else None
+            ),
+            ATTR_TIMER_OFF_HORA: (
+                timer_off_hora.strftime("%H:%M") if timer_off_hora else None
+            ),
         }
 
     @callback
@@ -205,9 +215,19 @@ class DaitsuClimate(ClimateEntity, RestoreEntity):
             # Timers: los aun vigentes se reprograman; los vencidos durante
             # la caida ya los ejecuto el AC por si solo, asi que se aplica su
             # vuelco de power al estado restaurado (si vencieron ambos gana
-            # el mas tardio) en vez de descartarlos en silencio.
+            # el mas tardio) en vez de descartarlos en silencio. El T-OFF es
+            # recurrente: si vencio durante la caida se rearma a la misma
+            # hora del dia siguiente. Las horas recordadas se restauran
+            # siempre (si faltan, se derivan del target armado: estados de
+            # versiones previas).
             timer_on_at = _timer_restaurado(last.attributes, ATTR_TIMER_ON)
             timer_off_at = _timer_restaurado(last.attributes, ATTR_TIMER_OFF)
+            timer_on_hora = _hora_restaurada(last.attributes, ATTR_TIMER_ON_HORA)
+            timer_off_hora = _hora_restaurada(last.attributes, ATTR_TIMER_OFF_HORA)
+            if timer_on_hora is None and timer_on_at is not None:
+                timer_on_hora = timer_on_at.time().replace(second=0, microsecond=0)
+            if timer_off_hora is None and timer_off_at is not None:
+                timer_off_hora = timer_off_at.time().replace(second=0, microsecond=0)
             now = dt_util.now()
             vencidos: list[tuple[datetime, bool]] = []
             if timer_on_at is not None and timer_on_at <= now:
@@ -215,7 +235,12 @@ class DaitsuClimate(ClimateEntity, RestoreEntity):
                 timer_on_at = None
             if timer_off_at is not None and timer_off_at <= now:
                 vencidos.append((timer_off_at, False))
-                timer_off_at = None
+                # Recurrente: rearmar a la proxima ocurrencia de su hora
+                timer_off_at = (
+                    proxima_ocurrencia(timer_off_hora)
+                    if timer_off_hora is not None
+                    else None
+                )
             if vencidos:
                 restored["power"] = max(vencidos)[1]
             # Restaura sin emitir IR y notifica a los switches ya anadidos
@@ -224,6 +249,8 @@ class DaitsuClimate(ClimateEntity, RestoreEntity):
                 last_on,
                 timer_on_at=timer_on_at,
                 timer_off_at=timer_off_at,
+                timer_on_hora=timer_on_hora,
+                timer_off_hora=timer_off_hora,
             )
 
         self.async_on_remove(
@@ -306,12 +333,12 @@ class DaitsuClimate(ClimateEntity, RestoreEntity):
                 "en la misma llamada."
             )
         timer_on_at = (
-            _proxima_ocurrencia(_parse_hora_timer("timer_on", timer_on))
+            proxima_ocurrencia(_parse_hora_timer("timer_on", timer_on))
             if timer_on is not None
             else None
         )
         timer_off_at = (
-            _proxima_ocurrencia(_parse_hora_timer("timer_off", timer_off))
+            proxima_ocurrencia(_parse_hora_timer("timer_off", timer_off))
             if timer_off is not None
             else None
         )

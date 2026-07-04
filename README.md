@@ -11,7 +11,7 @@ A diferencia de las soluciones basadas en bases de datos de códigos (SmartIR), 
 - **Entidad `climate`** por AC: off / frío / calor / seco / ventilador / auto, 16–30 °C, ventilador (auto/bajo/medio/alto), deflectores (oscilar + 5 posiciones fijas).
 - **4 switches** por AC: Turbo, X-Fan (secado anti-moho), Luz del display y Sleep.
 - **Servicio atómico `daitsu_ir.set_state`**: aplica cualquier combinación de ajustes en **una sola trama IR** — ideal para escenas y automatizaciones.
-- **Temporizadores nativos del AC a hora concreta** (`timer_on` / `timer_off`): la integración convierte la hora a la cuenta atrás en minutos que entiende el protocolo, la retransmite en cada trama mientras esté armada (como hace el mando físico) y refleja el disparo en Home Assistant sin emitir IR.
+- **Temporizadores nativos del AC a hora concreta** (`timer_on` / `timer_off`): la integración convierte la hora a la cuenta atrás en minutos que entiende el protocolo, la retransmite en cada trama mientras esté armada (como hace el mando físico) y refleja el disparo en Home Assistant sin emitir IR. Semántica de mando físico: el `timer_off` es **recurrente** (se repite cada día a esa hora hasta cancelarlo), el `timer_on` es de un solo uso, y la última hora configurada de cada timer queda **recordada** aunque se desarme (la card la ofrece como valor inicial).
 - **Card Lovelace incluida** (`www/daitsu-remote-card.js`): réplica de mando a distancia con display LCD, botonera completa y controles de temporizador.
 - Estado optimista con restauración tras reinicios (`RestoreEntity`). Sin nube, sin dependencias.
 
@@ -61,7 +61,7 @@ data:
   xfan: false
   light: false
   sleep: true
-  timer_off: "01:30:00"     # el AC se apagará solo a la 1:30 (si ya pasó hoy, mañana)
+  timer_off: "01:30:00"     # el AC se apagará solo a la 1:30, cada día, hasta cancelarlo
   # timer_on: "07:45:00"
   # cancelar_timer_on: true
   # cancelar_timer_off: true

@@ -14,7 +14,7 @@
 
   const CARD_TAG = "daitsu-remote-card";
   const EDITOR_TAG = "daitsu-remote-card-editor";
-  const CARD_VERSION = "1.1.0";
+  const CARD_VERSION = "1.2.0";
 
   // translation_key de los switch hermanos que define la integración daitsu_ir
   const SWITCH_KEYS = ["turbo", "xfan", "light", "sleep"];
@@ -679,7 +679,7 @@
             </div>
             <div class="row two">
               <button class="btn toggle" id="tmrOn" title="Temporizador de encendido">T.ON</button>
-              <button class="btn toggle" id="tmrOff" title="Temporizador de apagado">T.OFF</button>
+              <button class="btn toggle" id="tmrOff" title="Temporizador de apagado (se repite cada día hasta quitarlo)">T.OFF</button>
             </div>
             <div class="timer-edit" id="timerEdit" hidden>
               <span class="timer-edit-label" id="timerEditLabel"></span>
@@ -870,6 +870,15 @@
       return kind === "on" ? a.timer_on : a.timer_off;
     }
 
+    // Hora recordada ("HH:MM" ya en la tz del servidor) aunque el timer
+    // esté desarmado: memoria del mando físico para el prefill.
+    _timerHora(kind) {
+      const st = this._st();
+      const a = (st && st.attributes) || {};
+      const v = kind === "on" ? a.timer_on_hora : a.timer_off_hora;
+      return typeof v === "string" && /^\d{2}:\d{2}$/.test(v) ? v : null;
+    }
+
     _toggleTimerEdit(kind) {
       if (this._timerEdit === kind) {
         this._closeTimerEdit();
@@ -879,8 +888,12 @@
       this._timerEdit = kind;
       r.timerEditLabel.textContent =
         kind === "on" ? "ENCENDER A LAS" : "APAGAR A LAS";
-      // Prefill con la hora ya programada (si la hay), en la tz del servidor
-      r.timerInput.value = fmtTimerHHMM(this._timerIso(kind), this._serverTz()) || "";
+      // Prefill: hora armada si la hay; si no, la última hora recordada
+      // (memoria del mando físico), siempre en la tz del servidor
+      r.timerInput.value =
+        fmtTimerHHMM(this._timerIso(kind), this._serverTz()) ||
+        this._timerHora(kind) ||
+        "";
       r.timerEdit.hidden = false;
       this._syncTimerEdit();
       this._haptic();

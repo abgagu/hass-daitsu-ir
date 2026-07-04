@@ -91,19 +91,19 @@
         },
         "timer_on": {
           "name": "Turn-on timer",
-          "description": "Time at which the AC will turn on by itself (the unit's own timer). If the time already passed today it is scheduled for tomorrow (max. 24 h). In YAML quote the time (\"07:30:00\"): unquoted, YAML turns it into a number."
+          "description": "Time at which the AC will turn on by itself (the unit's own timer). If the time already passed today it is scheduled for tomorrow (max. 24 h). One-shot: it disarms when it fires (the time is remembered). In YAML quote the time (\"07:30:00\"): unquoted, YAML turns it into a number."
         },
         "timer_off": {
           "name": "Turn-off timer",
-          "description": "Time at which the AC will turn off by itself (the unit's own timer). If the time already passed today it is scheduled for tomorrow (max. 24 h). In YAML quote the time (\"23:45:00\"): unquoted, YAML turns it into a number."
+          "description": "Time at which the AC will turn off by itself (the unit's own timer). If the time already passed today it is scheduled for tomorrow (max. 24 h). Recurring, like on the physical remote: it repeats daily at that time until cancelled. In YAML quote the time (\"23:45:00\"): unquoted, YAML turns it into a number."
         },
         "cancelar_timer_on": {
           "name": "Cancel turn-on timer",
-          "description": "Cancels the pending turn-on timer (always transmits)."
+          "description": "Cancels the pending turn-on timer; the configured time is remembered (always transmits)."
         },
         "cancelar_timer_off": {
           "name": "Cancel turn-off timer",
-          "description": "Cancels the pending turn-off timer (always transmits)."
+          "description": "Cancels the pending turn-off timer and its daily repetition; the configured time is remembered (always transmits)."
         }
       }
     }
