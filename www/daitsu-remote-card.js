@@ -1,13 +1,13 @@
 /*
- * daitsu-remote-card.js — Réplica del mando a distancia Daitsu YK1F
- * para la integración daitsu_ir de Home Assistant (2026.7+).
+ * daitsu-remote-card.js — Replica of the Daitsu YK1F remote control
+ * for the daitsu_ir Home Assistant integration (2026.7+).
  *
- * Vanilla JavaScript, un solo fichero, sin dependencias externas (CSP estricta).
+ * Vanilla JavaScript, single file, no external dependencies (strict CSP).
  *
- * Config YAML:
+ * YAML config:
  *   type: custom:daitsu-remote-card
- *   entity: climate.aire_salon
- *   name: Salón            # opcional
+ *   entity: climate.my_ac
+ *   name: Salón            # optional
  */
 (() => {
   "use strict";
@@ -16,10 +16,10 @@
   const EDITOR_TAG = "daitsu-remote-card-editor";
   const CARD_VERSION = "1.2.2";
 
-  // translation_key de los switch hermanos que define la integración daitsu_ir
+  // translation_key of the sibling switches defined by the daitsu_ir integration
   const SWITCH_KEYS = ["turbo", "xfan", "light", "sleep"];
 
-  // Rutas SVG (Material Design Icons, embebidas — sin CDN)
+  // SVG paths (Material Design Icons, embedded — no CDN)
   const ICON_PATHS = {
     power:
       "M16.56,5.44L15.11,6.89C16.84,7.94 18,9.83 18,12A6,6 0 0,1 12,18A6,6 0 0,1 6,12C6,9.83 7.16,7.94 8.88,6.88L7.44,5.44C5.36,6.88 4,9.28 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12C20,9.28 18.64,6.88 16.56,5.44M13,3H11V13H13",
@@ -35,7 +35,7 @@
       "M12,6V9L16,5L12,1V4A8,8 0 0,0 4,12C4,13.57 4.46,15.03 5.24,16.26L6.7,14.8C6.25,13.97 6,13 6,12A6,6 0 0,1 12,6M18.76,7.74L17.3,9.2C17.74,10.04 18,11 18,12A6,6 0 0,1 12,18V15L8,19L12,23V20A8,8 0 0,0 20,12C20,10.43 19.54,8.97 18.76,7.74Z",
   };
 
-  // Modo HVAC -> etiqueta en español e icono
+  // HVAC mode -> Spanish label and icon
   const MODE_LABELS = {
     cool: "FRIO",
     heat: "CALOR",
@@ -55,13 +55,13 @@
     off: "power",
   };
 
-  // fan_mode -> número de barras (1..4); "auto" se trata aparte
+  // fan_mode -> number of bars (1..4); "auto" is handled separately
   const FAN_LEVELS = {
-    // modos reales de daitsu_ir (ventilador de 3 niveles)
+    // actual daitsu_ir modes (3-level fan)
     bajo: 1,
     medio: 2,
     alto: 4,
-    // fallbacks para otros climates
+    // fallbacks for other climates
     quiet: 1,
     silent: 1,
     min: 1,
@@ -80,16 +80,16 @@
     full: 4,
   };
 
-  // swing_mode -> etiqueta en español
+  // swing_mode -> Spanish label
   const SWING_LABELS = {
-    // modos reales de daitsu_ir
+    // actual daitsu_ir modes
     oscilar: "OSCIL",
     arriba: "ARRIBA",
     "medio-arriba": "MED-AR",
     medio: "MEDIO",
     "medio-abajo": "MED-AB",
     abajo: "ABAJO",
-    // fallbacks para otros climates
+    // fallbacks for other climates
     off: "FIJO",
     on: "OSCIL",
     vertical: "VERT",
@@ -105,17 +105,18 @@
   ];
 
   const fmtTemp = (v) => {
-    if (v == null) return "--"; // null/undefined: Number(null)===0, no colar un "0"
+    if (v == null) return "--"; // null/undefined: Number(null)===0, don't let a "0" slip in
     const n = Number(v);
     if (!Number.isFinite(n)) return "--";
     return Number.isInteger(n) ? String(n) : n.toFixed(1);
   };
 
-  // ISO8601 (atributo timer_on/timer_off) -> "HH:MM" en la zona horaria del
-  // SERVIDOR HA (tz), o null. El servicio set_state interpreta HH:MM en la
-  // zona del servidor: formatear en la del navegador desincronizaría el LCD
-  // y el prefill en acceso remoto (reconfirmar re-armaría el timer a otra
-  // hora). Sin tz válida cae al formato local del navegador.
+  // ISO8601 (timer_on/timer_off attribute) -> "HH:MM" in the HA SERVER's
+  // timezone (tz), or null. The set_state service interprets HH:MM in the
+  // server's timezone: formatting in the browser's would desync the LCD
+  // and the prefill on remote access (re-confirming would re-arm the timer
+  // at a different time). Without a valid tz it falls back to the browser's
+  // local format.
   const fmtTimerHHMM = (iso, tz) => {
     if (!iso || typeof iso !== "string") return null;
     const d = new Date(iso);
@@ -129,7 +130,7 @@
           timeZone: tz,
         }).format(d);
       } catch (e) {
-        /* tz desconocida por el navegador: fallback local */
+        /* tz unknown to the browser: local fallback */
       }
     }
     const p = (n) => String(n).padStart(2, "0");
@@ -162,7 +163,7 @@
       --lcd-dim: rgba(156, 240, 182, 0.14);
     }
 
-    /* ---------- Display LCD ---------- */
+    /* ---------- LCD display ---------- */
     .lcd {
       border-radius: 12px;
       padding: 12px 14px 10px;
@@ -250,7 +251,7 @@
     .fan-auto { font-size: 11px; }
     .swing-val { font-size: 13px; }
 
-    /* Indicadores de timer (segmentos del LCD; visibles con el AC apagado) */
+    /* Timer indicators (LCD segments; visible while the AC is off) */
     .lcd-timers {
       display: flex;
       justify-content: center;
@@ -271,7 +272,7 @@
     }
     .timer-seg[hidden] { display: none; }
 
-    /* ---------- Botonera ---------- */
+    /* ---------- Button pad ---------- */
     button {
       font: inherit;
       border: none;
@@ -323,7 +324,7 @@
       box-shadow: 0 0 10px 0 var(--primary-color, #03a9f4);
     }
 
-    /* ---------- Fila inline de edición de timer ---------- */
+    /* ---------- Inline timer edit row ---------- */
     .timer-edit {
       display: flex;
       align-items: center;
@@ -380,17 +381,17 @@
       this.attachShadow({ mode: "open" });
       this._config = null;
       this._hass = null;
-      this._switches = null; // { turbo: id, xfan: id, ... } o null
-      this._entitiesScanned = null; // referencia a hass.entities ya escaneada
+      this._switches = null; // { turbo: id, xfan: id, ... } or null
+      this._entitiesScanned = null; // reference to the already-scanned hass.entities
       this._refs = null;
       this._prevStates = {};
       this._prevDark = null;
       this._errorShown = null;
       this._pendingTemp = null;
-      this._timerEdit = null; // null | "on" | "off": fila de edición abierta
+      this._timerEdit = null; // null | "on" | "off": edit row currently open
     }
 
-    // ---------- API de la card ----------
+    // ---------- Card API ----------
 
     setConfig(config) {
       if (
@@ -461,12 +462,12 @@
             "";
         }
       } catch (e) {
-        /* silencioso */
+        /* silent */
       }
       return { entity };
     }
 
-    // ---------- Descubrimiento de switches hermanos ----------
+    // ---------- Sibling switch discovery ----------
 
     _discoverSwitches() {
       const hass = this._hass;
@@ -532,10 +533,10 @@
       r.remote.classList.toggle("dark", !!this._prevDark);
       r.lcd.classList.toggle("off", lock);
 
-      // Temperatura objetivo
+      // Target temperature
       r.tempVal.textContent = fmtTemp(a.temperature);
 
-      // Modo
+      // Mode
       const mode = st.state;
       r.modeText.textContent =
         MODE_LABELS[mode] || String(mode).toUpperCase().slice(0, 6);
@@ -544,12 +545,12 @@
         ICON_PATHS[MODE_ICONS[mode]] || ICON_PATHS.autorenew
       );
 
-      // Badges de funciones
+      // Feature badges
       r.bTurbo.classList.toggle("on", this._swOn("turbo"));
       r.bXfan.classList.toggle("on", this._swOn("xfan"));
       r.bSleep.classList.toggle("on", this._swOn("sleep"));
 
-      // Ventilador (barras)
+      // Fan (bars)
       const fm = String(a.fan_mode || "").toLowerCase();
       const isAuto = fm === "auto";
       let level = 0;
@@ -571,24 +572,24 @@
       );
       r.fanAuto.style.visibility = isAuto ? "visible" : "hidden";
 
-      // Lamas / swing
+      // Louvers / swing
       const sm = String(a.swing_mode || "").toLowerCase();
       r.swingVal.textContent =
         SWING_LABELS[sm] || (sm ? sm.toUpperCase().slice(0, 7) : "--");
 
-      // Botón power
+      // Power button
       r.power.classList.toggle("on", !lock);
       r.power.disabled = unavailable;
 
-      // Botones que requieren AC encendido
+      // Buttons that require the AC to be on
       r.tUp.disabled = lock;
       r.tDown.disabled = lock;
       r.mode.disabled = lock;
       r.fan.disabled = lock || !(a.fan_modes || []).length;
       r.swing.disabled = lock || !(a.swing_modes || []).length;
 
-      // Toggles de switches hermanos (bloqueados con el AC apagado, como
-      // el resto de la botonera; solo power y timers operan en off)
+      // Sibling switch toggles (locked while the AC is off, like the rest
+      // of the button pad; only power and timers operate while off)
       for (const key of SWITCH_KEYS) {
         const btn = r.toggles[key];
         const id = this._switches && this._switches[key];
@@ -597,9 +598,9 @@
         btn.classList.toggle("on", !!sw && sw.state === "on");
       }
 
-      // Timers a hora concreta (atributos timer_on/timer_off en ISO8601).
-      // Con integración antigua el atributo no existe: segmentos ocultos,
-      // pero los botones T.ON/T.OFF siguen operativos (el servicio decide).
+      // Absolute-time timers (timer_on/timer_off attributes in ISO8601).
+      // With an older integration the attribute doesn't exist: segments are
+      // hidden, but the T.ON/T.OFF buttons stay operational (the service decides).
       const tOnTxt = fmtTimerHHMM(a.timer_on, this._serverTz());
       const tOffTxt = fmtTimerHHMM(a.timer_off, this._serverTz());
       r.segTOn.hidden = !tOnTxt;
@@ -609,12 +610,12 @@
       r.lcdTimers.hidden = !tOnTxt && !tOffTxt;
       r.tmrOn.classList.toggle("on", !!tOnTxt);
       r.tmrOff.classList.toggle("on", !!tOffTxt);
-      // Los timers funcionan también con el AC apagado (uso principal de T.ON)
+      // Timers also work while the AC is off (the main use case of T.ON)
       r.tmrOn.disabled = unavailable;
       r.tmrOff.disabled = unavailable;
       this._syncTimerEdit();
 
-      // Pie: nombre del dispositivo
+      // Footer: device name
       let name = this._config.name || a.friendly_name || entity;
       if (unavailable) name += " · no disponible";
       r.footer.textContent = name;
@@ -622,7 +623,7 @@
 
     _build() {
       this._errorShown = null;
-      this._timerEdit = null; // el panel de timer arranca cerrado
+      this._timerEdit = null; // the timer panel starts closed
       this.shadowRoot.innerHTML = `
         <style>${STYLE}</style>
         <ha-card>
@@ -773,7 +774,7 @@
       this.shadowRoot.appendChild(card);
     }
 
-    // ---------- Acciones ----------
+    // ---------- Actions ----------
 
     _st() {
       return this._hass && this._hass.states[this._config.entity];
@@ -799,7 +800,7 @@
       if (!st || st.state === "off" || st.state === "unavailable") return;
       const a = st.attributes || {};
       const step = Number(a.target_temp_step) || 1;
-      // null/undefined no debe colarse como 0 (Number(null)===0)
+      // null/undefined must not slip in as 0 (Number(null)===0)
       const cur = a.temperature == null ? NaN : Number(a.temperature);
       const base =
         this._pendingTemp != null
@@ -856,7 +857,7 @@
       return !!st && st.state === "on";
     }
 
-    // ---------- Timers a hora concreta ----------
+    // ---------- Absolute-time timers ----------
 
     _serverTz() {
       return (
@@ -871,8 +872,8 @@
       return kind === "on" ? a.timer_on : a.timer_off;
     }
 
-    // Hora recordada ("HH:MM" ya en la tz del servidor) aunque el timer
-    // esté desarmado: memoria del mando físico para el prefill.
+    // Remembered time ("HH:MM", already in the server tz) even while the
+    // timer is disarmed: the physical remote's memory, used for the prefill.
     _timerHora(kind) {
       const st = this._st();
       const a = (st && st.attributes) || {};
@@ -885,8 +886,8 @@
         this._closeTimerEdit();
         return;
       }
-      // Como el mando físico: si el timer está armado, la pulsación lo
-      // desactiva directamente; si no, abre el selector de hora.
+      // Like the physical remote: if the timer is armed, pressing the
+      // button disables it directly; otherwise it opens the time picker.
       if (this._timerIso(kind)) {
         this._removeTimer(kind);
         this._haptic();
@@ -896,8 +897,8 @@
       this._timerEdit = kind;
       r.timerEditLabel.textContent =
         kind === "on" ? "ENCENDER A LAS" : "APAGAR A LAS";
-      // Prefill: hora armada si la hay; si no, la última hora recordada
-      // (memoria del mando físico), siempre en la tz del servidor
+      // Prefill: the armed time if any; otherwise the last remembered time
+      // (physical remote's memory), always in the server tz
       r.timerInput.value =
         fmtTimerHHMM(this._timerIso(kind), this._serverTz()) ||
         this._timerHora(kind) ||
@@ -919,7 +920,7 @@
         r.timerEdit.hidden = true;
         return;
       }
-      // QUITAR solo si ese timer está armado
+      // Show QUITAR (remove) only if that timer is armed
       r.timerQuit.hidden = !this._timerIso(this._timerEdit);
     }
 
@@ -939,7 +940,7 @@
       const data = {};
       data[kind === "on" ? "cancelar_timer_on" : "cancelar_timer_off"] = true;
       this._call("daitsu_ir", "set_state", data);
-      // Solo cierra el panel si estaba editando este mismo timer
+      // Only close the panel if this same timer was being edited
       if (this._timerEdit === kind) this._closeTimerEdit();
     }
 
@@ -964,7 +965,7 @@
     }
   }
 
-  // ---------- Editor visual mínimo ----------
+  // ---------- Minimal visual editor ----------
 
   class DaitsuRemoteCardEditor extends HTMLElement {
     constructor() {
@@ -1013,7 +1014,7 @@
         this.shadowRoot.appendChild(form);
         this._form = form;
       } else {
-        // Fallback silencioso si ha-form no está disponible
+        // Silent fallback if ha-form is not available
         const wrap = document.createElement("div");
         wrap.style.cssText =
           "display:flex;flex-direction:column;gap:4px;padding:8px 0;";
@@ -1053,7 +1054,7 @@
     }
   }
 
-  // ---------- Registro ----------
+  // ---------- Registration ----------
 
   if (!customElements.get(CARD_TAG)) {
     customElements.define(CARD_TAG, DaitsuRemoteCard);

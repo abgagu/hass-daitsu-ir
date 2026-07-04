@@ -1,4 +1,4 @@
-"""Switches auxiliares de Daitsu IR: turbo, xfan, luz y sueno."""
+"""Daitsu IR auxiliary switches: turbo, xfan, light and sleep."""
 from __future__ import annotations
 
 from typing import Any
@@ -9,7 +9,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import DaitsuConfigEntry, DaitsuState
 
-# (clave, icono) — sin entity_category para poder exponerlos a Alexa
+# (key, icon) — no entity_category so they can be exposed to Alexa
 SWITCH_DESCRIPTIONS: tuple[tuple[str, str], ...] = (
     ("turbo", "mdi:rocket-launch-outline"),
     ("xfan", "mdi:weather-windy"),
@@ -23,14 +23,14 @@ async def async_setup_entry(
     entry: DaitsuConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Configura los 4 switches del AA."""
+    """Set up the AC's 4 switches."""
     async_add_entities(
         DaitsuSwitch(entry, key, icon) for key, icon in SWITCH_DESCRIPTIONS
     )
 
 
 class DaitsuSwitch(SwitchEntity):
-    """Switch optimista ligado a un bit del estado compartido."""
+    """Optimistic switch tied to one bit of the shared state."""
 
     _attr_has_entity_name = True
     _attr_assumed_state = True
@@ -50,7 +50,7 @@ class DaitsuSwitch(SwitchEntity):
         self.async_write_ha_state()
 
     async def async_added_to_hass(self) -> None:
-        """Se sincroniza con el estado compartido (incluido el restore del climate)."""
+        """Sync with the shared state (including the climate's restore)."""
         await super().async_added_to_hass()
         self.async_on_remove(
             self._shared.async_add_listener(self._handle_shared_update)
@@ -58,9 +58,9 @@ class DaitsuSwitch(SwitchEntity):
         self._attr_is_on = bool(self._shared.settings[self._key])
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        """Activa el bit; con el AC apagado solo actualiza el estado interno."""
+        """Set the bit; with the AC off it only updates the internal state."""
         await self._shared.async_apply(**{self._key: True})
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        """Desactiva el bit; con el AC apagado solo actualiza el estado interno."""
+        """Clear the bit; with the AC off it only updates the internal state."""
         await self._shared.async_apply(**{self._key: False})

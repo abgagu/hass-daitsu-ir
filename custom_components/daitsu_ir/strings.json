@@ -2,32 +2,32 @@
   "config": {
     "step": {
       "user": {
-        "title": "Añadir aire acondicionado Daitsu",
-        "description": "Controla un aire Daitsu (protocolo Gree) por infrarrojos a través de un blaster ya integrado como entidad remote. Ejemplos previstos: «Aire Dormitorio» con un blaster Tuya (localtuya_rc) y formato tuya_raw; «Aire Salón» con un Broadlink RM y formato broadlink_b64.",
+        "title": "Add Daitsu air conditioner",
+        "description": "Control a Daitsu AC (Gree protocol) over infrared through a blaster already integrated as a remote entity. Expected examples: 'Bedroom AC' with a Tuya blaster (localtuya_rc) and tuya_raw format; 'Living-room AC' with a Broadlink RM and broadlink_b64 format.",
         "data": {
-          "name": "Nombre",
-          "remote_entity": "Blaster IR (entidad remote)",
-          "formato": "Formato del código IR"
+          "name": "Name",
+          "remote_entity": "IR blaster (remote entity)",
+          "formato": "IR code format"
         },
         "data_description": {
-          "name": "Nombre del dispositivo (p. ej. Aire Dormitorio).",
-          "remote_entity": "Entidad remote que emitirá las tramas IR.",
-          "formato": "tuya_raw para blasters Tuya/localtuya_rc, broadlink_b64 para Broadlink."
+          "name": "Device name (e.g. Aire Dormitorio).",
+          "remote_entity": "Remote entity that will transmit the IR frames.",
+          "formato": "tuya_raw for Tuya/localtuya_rc blasters, broadlink_b64 for Broadlink."
         }
       }
     },
     "abort": {
-      "already_configured": "Ya existe un aire configurado con ese nombre."
+      "already_configured": "An AC with that name is already configured."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Opciones del aire Daitsu",
-        "description": "Reconfigura el blaster IR o el formato del código.",
+        "title": "Daitsu AC options",
+        "description": "Reconfigure the IR blaster or the code format.",
         "data": {
-          "remote_entity": "Blaster IR (entidad remote)",
-          "formato": "Formato del código IR"
+          "remote_entity": "IR blaster (remote entity)",
+          "formato": "IR code format"
         }
       }
     }
@@ -41,69 +41,69 @@
         "name": "X-Fan"
       },
       "light": {
-        "name": "Luz"
+        "name": "Display light"
       },
       "sleep": {
-        "name": "Sueño"
+        "name": "Sleep"
       }
     }
   },
   "services": {
     "set_state": {
-      "name": "Fijar estado",
-      "description": "Aplica sobre el estado actual del aire todos los campos indicados y emite UNA sola trama IR. Armar o cancelar un temporizador emite siempre, aunque el aire esté apagado.",
+      "name": "Set state",
+      "description": "Applies all given fields on top of the current AC state and transmits ONE single IR frame. Arming or cancelling a timer always transmits, even if the AC is off.",
       "fields": {
         "power": {
-          "name": "Encendido",
-          "description": "Encender (true) o apagar (false) el aire. Prevalece sobre el modo."
+          "name": "Power",
+          "description": "Turn the AC on (true) or off (false). Takes precedence over the mode."
         },
         "hvac_mode": {
-          "name": "Modo",
-          "description": "Modo de funcionamiento. Cualquier modo distinto de «off» enciende el aire."
+          "name": "Mode",
+          "description": "Operation mode. Any mode other than 'off' turns the AC on."
         },
         "temperature": {
-          "name": "Temperatura",
-          "description": "Temperatura objetivo en grados Celsius (en modo auto el protocolo fuerza 25)."
+          "name": "Temperature",
+          "description": "Target temperature in Celsius (in auto mode the protocol forces 25)."
         },
         "fan_mode": {
-          "name": "Ventilador",
-          "description": "Velocidad del ventilador (en modo seco el protocolo fuerza «bajo»)."
+          "name": "Fan",
+          "description": "Fan speed (in dry mode the protocol forces 'bajo')."
         },
         "swing_mode": {
-          "name": "Oscilación",
-          "description": "Posición u oscilación de la lama vertical."
+          "name": "Swing",
+          "description": "Vertical vane position or oscillation."
         },
         "turbo": {
           "name": "Turbo",
-          "description": "Activar o desactivar el modo turbo."
+          "description": "Enable or disable turbo mode."
         },
         "xfan": {
           "name": "X-Fan",
-          "description": "Secado interno del equipo al apagar (anti-moho)."
+          "description": "Internal drying after power off (anti-mold)."
         },
         "light": {
-          "name": "Luz",
-          "description": "Luz del display del aire."
+          "name": "Light",
+          "description": "AC display light."
         },
         "sleep": {
-          "name": "Sueño",
-          "description": "Modo sueño (ajuste nocturno progresivo)."
+          "name": "Sleep",
+          "description": "Sleep mode (progressive night adjustment)."
         },
         "timer_on": {
-          "name": "Temporizador de encendido",
-          "description": "Hora a la que el aire se encenderá solo (timer del propio equipo). Si la hora ya ha pasado hoy se programa para mañana (máximo 24 h). Es de un solo uso: al dispararse se desarma (la hora queda recordada). En YAML escribe la hora entre comillas (\"07:30:00\"): sin comillas, YAML la convierte en un número."
+          "name": "Turn-on timer",
+          "description": "Time at which the AC will turn on by itself (the unit's own timer). If the time already passed today it is scheduled for tomorrow (max. 24 h). One-shot: it disarms when it fires (the time is remembered). In YAML quote the time (\"07:30:00\"): unquoted, YAML turns it into a number."
         },
         "timer_off": {
-          "name": "Temporizador de apagado",
-          "description": "Hora a la que el aire se apagará solo (timer del propio equipo). Si la hora ya ha pasado hoy se programa para mañana (máximo 24 h). Es recurrente, como en el mando: se repite cada día a esa hora hasta que se cancele. En YAML escribe la hora entre comillas (\"23:45:00\"): sin comillas, YAML la convierte en un número."
+          "name": "Turn-off timer",
+          "description": "Time at which the AC will turn off by itself (the unit's own timer). If the time already passed today it is scheduled for tomorrow (max. 24 h). Recurring, like on the physical remote: it repeats daily at that time until cancelled. In YAML quote the time (\"23:45:00\"): unquoted, YAML turns it into a number."
         },
         "cancelar_timer_on": {
-          "name": "Cancelar temporizador de encendido",
-          "description": "Cancela el temporizador de encendido pendiente; la hora configurada queda recordada (emite siempre)."
+          "name": "Cancel turn-on timer",
+          "description": "Cancels the pending turn-on timer; the configured time is remembered (always transmits)."
         },
         "cancelar_timer_off": {
-          "name": "Cancelar temporizador de apagado",
-          "description": "Cancela el temporizador de apagado pendiente y su repetición diaria; la hora configurada queda recordada (emite siempre)."
+          "name": "Cancel turn-off timer",
+          "description": "Cancels the pending turn-off timer and its daily repetition; the configured time is remembered (always transmits)."
         }
       }
     }

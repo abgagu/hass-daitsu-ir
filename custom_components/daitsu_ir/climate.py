@@ -1,4 +1,4 @@
-"""Entidad climate de Daitsu IR."""
+"""Daitsu IR climate entity."""
 from __future__ import annotations
 
 import logging
@@ -61,8 +61,8 @@ SET_STATE_SCHEMA = {
     vol.Optional("xfan"): cv.boolean,
     vol.Optional("light"): cv.boolean,
     vol.Optional("sleep"): cv.boolean,
-    # Timers: el selector time entrega "HH:MM:SS"; se valida en el handler
-    # para poder dar un mensaje de error en espanol
+    # Timers: the time selector delivers "HH:MM:SS"; validated in the
+    # handler so a Spanish error message can be given
     vol.Optional("timer_on"): cv.string,
     vol.Optional("timer_off"): cv.string,
     vol.Optional("cancelar_timer_on"): cv.boolean,
@@ -71,7 +71,7 @@ SET_STATE_SCHEMA = {
 
 
 def _parse_hora_timer(campo: str, valor: str) -> time:
-    """Parsea "HH:MM[:SS]"; hora invalida -> ServiceValidationError en espanol."""
+    """Parse "HH:MM[:SS]"; invalid time -> ServiceValidationError in Spanish."""
     texto = str(valor)
     parsed = dt_util.parse_time(texto)
     if parsed is None:
@@ -80,8 +80,8 @@ def _parse_hora_timer(campo: str, valor: str) -> time:
             f"(p. ej. 07:30)."
         )
         if texto.isdigit():
-            # YAML 1.1 sin comillas convierte 7:30:00 en el entero
-            # sexagesimal 27000; el usuario no escribio ese numero.
+            # Unquoted YAML 1.1 turns 7:30:00 into the sexagesimal
+            # integer 27000; the user did not type that number.
             mensaje += (
                 " Si escribiste la hora en YAML sin comillas (p. ej. "
                 f"{campo}: 7:30:00), YAML la convierte en ese numero: "
@@ -92,10 +92,11 @@ def _parse_hora_timer(campo: str, valor: str) -> time:
 
 
 def _timer_restaurado(attrs: Mapping[str, Any], key: str) -> datetime | None:
-    """Parsea el ISO8601 del atributo restaurado (datetime local aware).
+    """Parse the restored attribute's ISO8601 (local aware datetime).
 
-    Devuelve tambien los ya vencidos: el llamador decide si reprogramarlos
-    (vigentes) o aplicar su vuelco de power (vencidos durante la caida).
+    Also returns already-expired ones: the caller decides whether to
+    reschedule them (still in effect) or apply their power flip (expired
+    during the downtime).
     """
     raw = attrs.get(key)
     if not isinstance(raw, str):
@@ -107,7 +108,7 @@ def _timer_restaurado(attrs: Mapping[str, Any], key: str) -> datetime | None:
 
 
 def _hora_restaurada(attrs: Mapping[str, Any], key: str) -> time | None:
-    """Parsea la hora recordada ("HH:MM") del atributo restaurado."""
+    """Parse the remembered time ("HH:MM") from the restored attribute."""
     raw = attrs.get(key)
     if not isinstance(raw, str):
         return None
@@ -119,7 +120,7 @@ async def async_setup_entry(
     entry: DaitsuConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Configura la plataforma climate y el servicio atomico set_state."""
+    """Set up the climate platform and the atomic set_state service."""
     platform = entity_platform.async_get_current_platform()
     platform.async_register_entity_service(
         SERVICE_SET_STATE, SET_STATE_SCHEMA, "async_handle_set_state"
@@ -128,10 +129,10 @@ async def async_setup_entry(
 
 
 class DaitsuClimate(ClimateEntity, RestoreEntity):
-    """Climate optimista que emite tramas Gree via remote.send_command."""
+    """Optimistic climate that emits Gree frames via remote.send_command."""
 
     _attr_has_entity_name = True
-    _attr_name = None  # hereda el nombre del dispositivo
+    _attr_name = None  # inherits the device name
     _attr_assumed_state = True
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_min_temp = MIN_TEMP
@@ -154,7 +155,7 @@ class DaitsuClimate(ClimateEntity, RestoreEntity):
         self._attr_device_info = self._shared.device_info
         self._refresh_from_shared()
 
-    # --- sincronizacion con el estado compartido -------------------------
+    # --- synchronization with the shared state ----------------------------
 
     @callback
     def _refresh_from_shared(self) -> None:
@@ -172,7 +173,7 @@ class DaitsuClimate(ClimateEntity, RestoreEntity):
             ATTR_LAST_ON_OPERATION: self._shared.last_on_mode,
             ATTR_TIMER_ON: timer_on_at.isoformat() if timer_on_at else None,
             ATTR_TIMER_OFF: timer_off_at.isoformat() if timer_off_at else None,
-            # Horas recordadas (memoria del mando): persisten desarmadas
+            # Remembered times (remote's memory): persist while disarmed
             ATTR_TIMER_ON_HORA: (
                 timer_on_hora.strftime("%H:%M") if timer_on_hora else None
             ),
@@ -187,7 +188,7 @@ class DaitsuClimate(ClimateEntity, RestoreEntity):
         self.async_write_ha_state()
 
     async def async_added_to_hass(self) -> None:
-        """Restaura el ultimo estado y engancha el listener compartido."""
+        """Restore the last state and hook up the shared listener."""
         await super().async_added_to_hass()
 
         last = await self.async_get_last_state()
@@ -212,14 +213,14 @@ class DaitsuClimate(ClimateEntity, RestoreEntity):
                 if isinstance(value, bool):
                     restored[key] = value
             last_on = last.attributes.get(ATTR_LAST_ON_OPERATION)
-            # Timers: los aun vigentes se reprograman; los vencidos durante
-            # la caida ya los ejecuto el AC por si solo, asi que se aplica su
-            # vuelco de power al estado restaurado (si vencieron ambos gana
-            # el mas tardio) en vez de descartarlos en silencio. El T-OFF es
-            # recurrente: si vencio durante la caida se rearma a la misma
-            # hora del dia siguiente. Las horas recordadas se restauran
-            # siempre (si faltan, se derivan del target armado: estados de
-            # versiones previas).
+            # Timers: those still in effect are rescheduled; those that
+            # expired during the downtime were already run by the AC on its
+            # own, so their power flip is applied to the restored state (if
+            # both expired the latest one wins) instead of silently
+            # discarding them. The T-OFF is recurring: if it expired during
+            # the downtime it rearms at the same time on the next day. The
+            # remembered times are always restored (if missing, they are
+            # derived from the armed target: states from prior versions).
             timer_on_at = _timer_restaurado(last.attributes, ATTR_TIMER_ON)
             timer_off_at = _timer_restaurado(last.attributes, ATTR_TIMER_OFF)
             timer_on_hora = _hora_restaurada(last.attributes, ATTR_TIMER_ON_HORA)
@@ -235,7 +236,7 @@ class DaitsuClimate(ClimateEntity, RestoreEntity):
                 timer_on_at = None
             if timer_off_at is not None and timer_off_at <= now:
                 vencidos.append((timer_off_at, False))
-                # Recurrente: rearmar a la proxima ocurrencia de su hora
+                # Recurring: rearm at the next occurrence of its time
                 timer_off_at = (
                     proxima_ocurrencia(timer_off_hora)
                     if timer_off_hora is not None
@@ -243,7 +244,7 @@ class DaitsuClimate(ClimateEntity, RestoreEntity):
                 )
             if vencidos:
                 restored["power"] = max(vencidos)[1]
-            # Restaura sin emitir IR y notifica a los switches ya anadidos
+            # Restore without emitting IR and notify the already-added switches
             await self._shared.async_restore(
                 restored,
                 last_on,
@@ -258,25 +259,25 @@ class DaitsuClimate(ClimateEntity, RestoreEntity):
         )
         self._refresh_from_shared()
 
-    # --- comandos ---------------------------------------------------------
+    # --- commands ----------------------------------------------------------
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
-        """Fija el modo HVAC (off = apagar)."""
+        """Set the HVAC mode (off = turn off)."""
         if hvac_mode == HVACMode.OFF:
             await self._shared.async_apply(power=False)
         else:
             await self._shared.async_apply(power=True, mode=hvac_mode.value)
 
     async def async_turn_on(self) -> None:
-        """Enciende volviendo al ultimo modo activo."""
+        """Turn on returning to the last active mode."""
         await self._shared.async_apply(power=True, mode=self._shared.last_on_mode)
 
     async def async_turn_off(self) -> None:
-        """Apaga (el frame off conserva los bits actuales de xfan/luz)."""
+        """Turn off (the off frame keeps the current xfan/light bits)."""
         await self.async_set_hvac_mode(HVACMode.OFF)
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
-        """Fija temperatura; puede llegar ATTR_HVAC_MODE en la misma llamada."""
+        """Set temperature; ATTR_HVAC_MODE may arrive in the same call."""
         changes: dict[str, Any] = {}
         hvac_mode = kwargs.get(ATTR_HVAC_MODE)
         if hvac_mode is not None:
@@ -292,14 +293,14 @@ class DaitsuClimate(ClimateEntity, RestoreEntity):
             await self._shared.async_apply(**changes)
 
     async def async_set_fan_mode(self, fan_mode: str) -> None:
-        """Fija el modo de ventilador."""
+        """Set the fan mode."""
         await self._shared.async_apply(fan=fan_mode)
 
     async def async_set_swing_mode(self, swing_mode: str) -> None:
-        """Fija el modo de swing vertical."""
+        """Set the vertical swing mode."""
         await self._shared.async_apply(swing=swing_mode)
 
-    # --- servicio atomico ---------------------------------------------------
+    # --- atomic service -----------------------------------------------------
 
     async def async_handle_set_state(
         self,
@@ -317,10 +318,10 @@ class DaitsuClimate(ClimateEntity, RestoreEntity):
         cancelar_timer_on: bool | None = None,
         cancelar_timer_off: bool | None = None,
     ) -> None:
-        """Aplica todos los campos dados sobre el estado actual en UNA trama.
+        """Apply all given fields on top of the current state in ONE frame.
 
-        Armar o cancelar un timer emite SIEMPRE (aunque el AC este apagado y
-        sin cambio de power): es una operacion de timer, como en el mando.
+        Arming or cancelling a timer ALWAYS emits (even with the AC off and
+        no power change): it is a timer operation, as on the remote.
         """
         if timer_on is not None and cancelar_timer_on:
             raise ServiceValidationError(
@@ -349,7 +350,7 @@ class DaitsuClimate(ClimateEntity, RestoreEntity):
             else:
                 changes["power"] = True
                 changes["mode"] = hvac_mode
-        if power is not None:  # power explicito prevalece sobre hvac_mode
+        if power is not None:  # explicit power takes precedence over hvac_mode
             changes["power"] = power
         if temperature is not None:
             changes["temp"] = int(temperature)
@@ -365,7 +366,7 @@ class DaitsuClimate(ClimateEntity, RestoreEntity):
         ):
             if value is not None:
                 changes[key] = value
-        # force_emit: el servicio emite siempre, incluso el frame off
+        # force_emit: the service always emits, including the off frame
         await self._shared.async_apply(
             force_emit=True,
             timer_on_at=timer_on_at,

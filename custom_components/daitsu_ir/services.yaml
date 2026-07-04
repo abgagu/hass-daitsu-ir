@@ -1,24 +1,24 @@
 set_state:
-  name: Fijar estado
+  name: Set state
   description: >-
-    Aplica sobre el estado actual del aire todos los campos indicados y emite
-    UNA sola trama IR. Si el resultado es apagado, se emite el frame de
-    apagado con los bits actuales de X-Fan y luz.
+    Applies all given fields on top of the current AC state and transmits
+    ONE single IR frame. If the result is off, the off frame is transmitted
+    with the current X-Fan and light bits.
   target:
     entity:
       integration: daitsu_ir
       domain: climate
   fields:
     power:
-      name: Encendido
-      description: Encender (true) o apagar (false) el aire. Prevalece sobre el modo.
+      name: Power
+      description: Turn the AC on (true) or off (false). Takes precedence over the mode.
       required: false
       example: true
       selector:
         boolean:
     hvac_mode:
-      name: Modo
-      description: Modo de funcionamiento. Cualquier modo distinto de "off" enciende el aire.
+      name: Mode
+      description: Operation mode. Any mode other than "off" turns the AC on.
       required: false
       example: cool
       selector:
@@ -31,8 +31,8 @@ set_state:
             - "fan_only"
             - "heat"
     temperature:
-      name: Temperatura
-      description: Temperatura objetivo en grados Celsius (en modo auto el protocolo fuerza 25).
+      name: Temperature
+      description: Target temperature in degrees Celsius (in auto mode the protocol forces 25).
       required: false
       example: 24
       selector:
@@ -42,8 +42,8 @@ set_state:
           step: 1
           unit_of_measurement: "°C"
     fan_mode:
-      name: Ventilador
-      description: Velocidad del ventilador (en modo seco el protocolo fuerza "bajo").
+      name: Fan
+      description: Fan speed (in dry mode the protocol forces "bajo").
       required: false
       example: auto
       selector:
@@ -54,8 +54,8 @@ set_state:
             - "medio"
             - "alto"
     swing_mode:
-      name: Oscilacion
-      description: Posicion u oscilacion de la lama vertical.
+      name: Swing
+      description: Vertical vane position or oscillation.
       required: false
       example: oscilar
       selector:
@@ -69,74 +69,74 @@ set_state:
             - "abajo"
     turbo:
       name: Turbo
-      description: Activar o desactivar el modo turbo.
+      description: Enable or disable turbo mode.
       required: false
       example: false
       selector:
         boolean:
     xfan:
       name: X-Fan
-      description: Secado interno del equipo al apagar (anti-moho).
+      description: Internal drying of the unit after power off (anti-mold).
       required: false
       example: true
       selector:
         boolean:
     light:
-      name: Luz
-      description: Luz del display del aire.
+      name: Light
+      description: AC display light.
       required: false
       example: true
       selector:
         boolean:
     sleep:
-      name: Sueño
-      description: Modo sueño (ajuste nocturno progresivo).
+      name: Sleep
+      description: Sleep mode (progressive night adjustment).
       required: false
       example: false
       selector:
         boolean:
     timer_on:
-      name: Temporizador de encendido
+      name: Turn-on timer
       description: >-
-        Hora a la que el aire se encenderá solo (timer del propio equipo).
-        Si la hora ya ha pasado hoy se programa para mañana (máximo 24 h).
-        Es de un solo uso: al dispararse se desarma (la hora queda
-        recordada). Armar el timer emite siempre, aunque el aire esté
-        apagado. En YAML escribe la hora entre comillas ("07:30:00"): sin
-        comillas, YAML la convierte en un número.
+        Time at which the AC will turn on by itself (the unit's own timer).
+        If the time already passed today it is scheduled for tomorrow
+        (maximum 24 h). One-shot: it disarms when it fires (the time is
+        remembered). Arming the timer always transmits, even if the AC is
+        off. In YAML write the time in quotes ("07:30:00"): unquoted, YAML
+        turns it into a number.
       required: false
       example: "07:30:00"
       selector:
         time:
     timer_off:
-      name: Temporizador de apagado
+      name: Turn-off timer
       description: >-
-        Hora a la que el aire se apagará solo (timer del propio equipo).
-        Si la hora ya ha pasado hoy se programa para mañana (máximo 24 h).
-        Es recurrente, como en el mando: se repite cada día a esa hora
-        hasta que se cancele. Armar el timer emite siempre, aunque el aire
-        esté apagado. En YAML escribe la hora entre comillas ("23:45:00"):
-        sin comillas, YAML la convierte en un número.
+        Time at which the AC will turn off by itself (the unit's own timer).
+        If the time already passed today it is scheduled for tomorrow
+        (maximum 24 h). Recurring, like on the remote: it repeats every day
+        at that time until cancelled. Arming the timer always transmits,
+        even if the AC is off. In YAML write the time in quotes
+        ("23:45:00"): unquoted, YAML turns it into a number.
       required: false
       example: "23:45:00"
       selector:
         time:
     cancelar_timer_on:
-      name: Cancelar temporizador de encendido
+      name: Cancel turn-on timer
       description: >-
-        Cancela el temporizador de encendido pendiente (la hora configurada
-        queda recordada). Emite siempre (la trama sin timer también lo
-        cancela en el propio aire).
+        Cancels the pending turn-on timer (the configured time is
+        remembered). Always transmits (the timer-less frame also cancels
+        it in the AC itself).
       required: false
       example: true
       selector:
         boolean:
     cancelar_timer_off:
-      name: Cancelar temporizador de apagado
+      name: Cancel turn-off timer
       description: >-
-        Cancela el temporizador de apagado pendiente y su repetición diaria
-        (la hora configurada queda recordada). Emite siempre (la trama sin
-        timer también lo cancela en el propio aire).
+        Cancels the pending turn-off timer and its daily repetition (the
+        configured time is remembered). Always transmits (the timer-less
+        frame also cancels it in the AC itself).
       required: false
       example: true
       selector:

@@ -1,133 +1,137 @@
 <div align="center">
-  <img width="280" alt="Logo Daitsu" src="https://raw.githubusercontent.com/abgagu/hass-daitsu-ir/main/custom_components/daitsu_ir/brand/logo.png">
+  <img width="280" alt="Daitsu logo" src="https://raw.githubusercontent.com/abgagu/hass-daitsu-ir/main/custom_components/daitsu_ir/brand/logo.png">
 </div>
 
-# Daitsu IR para Home Assistant
+# Daitsu IR for Home Assistant
 
-Integración custom para controlar aires acondicionados **Daitsu** (protocolo **Gree**, mandos tipo YK1F) por **infrarrojos**, a través de cualquier blaster IR ya integrado en Home Assistant como entidad `remote` (blasters Tuya vía [localtuya_rc](https://github.com/ClusterM/localtuya_rc), Broadlink RM…).
+[🇪🇸 Léelo en español](README.es.md)
 
-A diferencia de las soluciones basadas en bases de datos de códigos (SmartIR), esta integración **genera la trama IR paramétricamente**: codifica el estado completo del aire (modo, temperatura, ventilador, deflectores, turbo, x-fan, luz, sleep y temporizadores) bit a bit, con checksum, en cada envío. Cualquier combinación de ajustes es posible sin haberla "aprendido" antes.
+Custom integration to control **Daitsu** air conditioners (**Gree** protocol, YK1F-style remotes) over **infrared**, through any IR blaster already integrated in Home Assistant as a `remote` entity (Tuya blasters via [localtuya_rc](https://github.com/ClusterM/localtuya_rc), Broadlink RM…).
 
-> *English: custom integration for Daitsu (Gree-protocol) air conditioners over IR. It synthesizes the full Gree state frame parametrically (no code database needed) and ships a remote-control-style Lovelace card. UI texts are in Spanish and English.*
+Unlike solutions based on code databases (SmartIR), this integration **synthesizes the IR frame parametrically**: it encodes the AC's full state (mode, temperature, fan, louvers, turbo, x-fan, light, sleep and timers) bit by bit, checksum included, on every transmission. Any combination of settings is possible without having "learned" it first.
 
-## Características
+> UI texts are available in English and Spanish.
 
-- **Entidad `climate`** por AC: off / frío / calor / seco / ventilador / auto, 16–30 °C, ventilador (auto/bajo/medio/alto), deflectores (oscilar + 5 posiciones fijas).
-- **4 switches** por AC: Turbo, X-Fan (secado anti-moho), Luz del display y Sleep.
-- **Servicio atómico `daitsu_ir.set_state`**: aplica cualquier combinación de ajustes en **una sola trama IR** — ideal para escenas y automatizaciones.
-- **Temporizadores nativos del AC a hora concreta** (`timer_on` / `timer_off`): la integración convierte la hora a la cuenta atrás en minutos que entiende el protocolo, la retransmite en cada trama mientras esté armada (como hace el mando físico) y refleja el disparo en Home Assistant sin emitir IR. Semántica de mando físico: el `timer_off` es **recurrente** (se repite cada día a esa hora hasta cancelarlo), el `timer_on` es de un solo uso, y la última hora configurada de cada timer queda **recordada** aunque se desarme (la card la ofrece como valor inicial).
-- **Card Lovelace incluida** (`www/daitsu-remote-card.js`): réplica de mando a distancia con display LCD, botonera completa y controles de temporizador.
-- Estado optimista con restauración tras reinicios (`RestoreEntity`). Sin nube, sin dependencias.
+## Features
 
-## Requisitos
+- **One `climate` entity** per AC: off / cool / heat / dry / fan / auto, 16–30 °C, fan speed (auto/low/medium/high), louvers (oscillate + 5 fixed positions).
+- **4 switches** per AC: Turbo, X-Fan (anti-mold drying), display Light and Sleep.
+- **Atomic `daitsu_ir.set_state` service**: applies any combination of settings in **a single IR frame** — ideal for scenes and automations.
+- **The AC's native timers at a specific time of day** (`timer_on` / `timer_off`): the integration converts the time to the minute countdown the protocol understands, retransmits it in every frame while armed (just like the physical remote) and reflects the firing in Home Assistant without emitting IR. Physical-remote semantics: `timer_off` is **recurring** (repeats daily at that time until cancelled), `timer_on` is one-shot, and the last configured time of each timer is **remembered** even when disarmed (the card offers it as the initial value).
+- **Bundled Lovelace card** (`www/daitsu-remote-card.js`): a remote-control replica with LCD display, full button pad and timer controls.
+- Optimistic state with restore across restarts (`RestoreEntity`). No cloud, no dependencies.
 
-- Home Assistant 2026.7 o superior.
-- Un blaster IR con línea de visión al AC, expuesto en Home Assistant como entidad `remote.*`:
-  - Blasters Tuya WiFi → [localtuya_rc](https://github.com/ClusterM/localtuya_rc)
-  - Broadlink RM → integración oficial [Broadlink](https://www.home-assistant.io/integrations/broadlink/)
-- HACS instalado (opcional pero recomendado).
+## Requirements
 
-## Instalación
+- Home Assistant 2026.7 or newer.
+- An IR blaster with line of sight to the AC, exposed in Home Assistant as a `remote.*` entity:
+  - Tuya WiFi blasters → [localtuya_rc](https://github.com/ClusterM/localtuya_rc)
+  - Broadlink RM → official [Broadlink](https://www.home-assistant.io/integrations/broadlink/) integration
+- HACS installed (optional but recommended).
 
-### HACS (recomendado)
+## Installation
 
-Asegúrate de tener [HACS](https://hacs.xyz/) instalado y pulsa este botón:
+### HACS (recommended)
+
+Make sure [HACS](https://hacs.xyz/) is installed, then click this button:
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=abgagu&repository=hass-daitsu-ir&category=integration)
 
-1. Pulsa **Add**.
-2. Pulsa el botón **Download** abajo a la derecha.
-3. Reinicia Home Assistant.
-4. Configura la integración (ver [Configuración](#configuración)).
+1. Click **Add**.
+2. Click the **Download** button at the bottom right.
+3. Restart Home Assistant.
+4. Set up the integration (see [Configuration](#configuration)).
 
 <details>
-<summary>Añadir el repositorio manualmente a HACS</summary>
+<summary>Add the repository to HACS manually</summary>
 
-1. Abre HACS en Home Assistant.
-2. Pulsa el `...` arriba a la derecha → **Custom repositories**.
-3. Añade la URL `https://github.com/abgagu/hass-daitsu-ir`.
-4. Categoría: **Integration**, y pulsa Add.
-5. Busca "Daitsu IR" en HACS y pulsa **Download**.
-6. Reinicia Home Assistant.
+1. Open HACS in Home Assistant.
+2. Click the `...` at the top right → **Custom repositories**.
+3. Add the URL `https://github.com/abgagu/hass-daitsu-ir`.
+4. Category: **Integration**, then click Add.
+5. Search for "Daitsu IR" in HACS and click **Download**.
+6. Restart Home Assistant.
 
 </details>
 
 <details>
-<summary>Instalación 100% manual (sin HACS)</summary>
+<summary>Fully manual installation (without HACS)</summary>
 
-1. Copia la carpeta `custom_components/daitsu_ir/` de este repositorio dentro de `<config>/custom_components/` de tu instalación de Home Assistant.
-2. Reinicia Home Assistant.
+1. Copy this repository's `custom_components/daitsu_ir/` folder into `<config>/custom_components/` of your Home Assistant installation.
+2. Restart Home Assistant.
 
 </details>
 
-### Card del mando a distancia (opcional)
+### Remote-control card (optional)
 
-HACS solo instala la integración; la card se copia una vez a mano:
+HACS only installs the integration; the card is copied once by hand:
 
-1. Copia `www/daitsu-remote-card.js` a la carpeta `<config>/www/` de tu instalación.
-2. Ve a **Ajustes → Paneles → ⋮ → Recursos → Añadir recurso** y añade `/local/daitsu-remote-card.js` como **módulo JavaScript** (si no ves el menú Recursos, activa el modo avanzado en tu perfil de usuario).
-3. Añade la card a tu dashboard:
+1. Copy `www/daitsu-remote-card.js` into the `<config>/www/` folder of your installation.
+2. Go to **Settings → Dashboards → ⋮ → Resources → Add resource** and add `/local/daitsu-remote-card.js` as a **JavaScript module** (if you don't see the Resources menu, enable advanced mode in your user profile).
+3. Add the card to your dashboard:
    ```yaml
    type: custom:daitsu-remote-card
-   entity: climate.mi_aire
+   entity: climate.my_ac
    ```
 
-## Configuración
+## Configuration
 
-Con la integración ya instalada y Home Assistant reiniciado, pulsa este botón:
+With the integration installed and Home Assistant restarted, click this button:
 
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=daitsu_ir)
 
-(o ve a **Ajustes → Dispositivos y servicios → Añadir integración → Daitsu IR**). Por cada AC:
+(or go to **Settings → Devices & Services → Add Integration → Daitsu IR**). For each AC:
 
-| Campo | Descripción |
+| Field | Description |
 |---|---|
-| Nombre | Nombre del dispositivo (p. ej. «Aire Dormitorio») |
-| Entidad remote | El blaster que ve a ese AC (`remote.*`) |
-| Formato | `tuya_raw` (blasters Tuya/localtuya_rc) o `broadlink_b64` (Broadlink RM) |
+| Name | Device name (e.g. "Bedroom AC") |
+| Remote entity | The blaster that points at that AC (`remote.*`) |
+| Format | `tuya_raw` (Tuya/localtuya_rc blasters) or `broadlink_b64` (Broadlink RM) |
 
-Repite el alta por cada AC (por ejemplo, uno por habitación, cada uno con su blaster).
+Repeat the setup for each AC (for instance, one per room, each with its own blaster).
 
-## Servicio `daitsu_ir.set_state`
+## The `daitsu_ir.set_state` service
 
-Todos los campos son opcionales; los no indicados conservan su valor. Se emite **una única trama** con el estado resultante.
+All fields are optional; omitted ones keep their current value. **A single frame** with the resulting state is transmitted.
 
 ```yaml
 action: daitsu_ir.set_state
 target:
-  entity_id: climate.mi_aire
+  entity_id: climate.my_ac
 data:
   power: true
   hvac_mode: cool
   temperature: 24
-  fan_mode: bajo
+  fan_mode: bajo            # auto | bajo (low) | medio (medium) | alto (high)
   swing_mode: arriba        # oscilar | arriba | medio-arriba | medio | medio-abajo | abajo
   turbo: false
   xfan: false
   light: false
   sleep: true
-  timer_off: "01:30:00"     # el AC se apagará solo a la 1:30, cada día, hasta cancelarlo
+  timer_off: "01:30:00"     # the AC will turn itself off at 1:30, daily, until cancelled
   # timer_on: "07:45:00"
   # cancelar_timer_on: true
   # cancelar_timer_off: true
 ```
 
-## Notas del protocolo
+> Note: `fan_mode` / `swing_mode` values (and the `cancelar_timer_*` field names) are Spanish identifiers, kept stable because they are part of the integration's public API.
 
-Protocolo Gree de 8 bytes (LSB-first, dos bloques con conector `010` y gap de 20 ms), compatible con el mapeo de [IRremoteESP8266](https://github.com/crankyoldgit/IRremoteESP8266) (`ir_Gree`). Los temporizadores usan el formato de **doble paquete** (delta en minutos + campo grueso redondeado a 30 min), obtenido por ingeniería inversa sobre un Daitsu real con mando YK1F y verificado byte a byte con capturas (véase `tests/test_encoder.py`). Detalles útiles:
+## Protocol notes
 
-- Una trama sin temporizador **cancela** cualquier temporizador pendiente en el AC; por eso, mientras haya un timer armado, la integración retransmite ambos deltas en cada trama.
-- En modo *auto* el protocolo fija 25 °C y en *seco* el ventilador bajo (convención del propio mando).
-- X-Fan viaja también en la trama de apagado (su caso de uso: secar la batería al apagar).
+8-byte Gree protocol (LSB-first, two blocks with a `010` connector and a 20 ms gap), compatible with the [IRremoteESP8266](https://github.com/crankyoldgit/IRremoteESP8266) mapping (`ir_Gree`). Timers use the **double-packet** format (delta in minutes + a coarse field rounded to 30 min), reverse-engineered on a real Daitsu unit with a YK1F remote and verified byte by byte against captures (see `tests/test_encoder.py`). Useful details:
 
-## Soporte
+- A frame without timers **cancels** any timer pending in the AC; that's why, while a timer is armed, the integration retransmits both deltas in every frame.
+- In *auto* mode the protocol forces 25 °C and in *dry* mode the fan is forced to low (the remote's own convention).
+- X-Fan also travels in the power-off frame (its use case: drying the coil after turning off).
 
-Si algo no funciona o quieres pedir una mejora, abre un issue en [GitHub](https://github.com/abgagu/hass-daitsu-ir/issues).
+## Support
 
-## Créditos
+If something doesn't work or you want to request an improvement, open an issue on [GitHub](https://github.com/abgagu/hass-daitsu-ir/issues).
 
-Desarrollado con ingeniería inversa sobre hardware real. Mapa de bits contrastado con IRremoteESP8266 (proyecto de referencia para protocolos IR de climatización).
+## Credits
 
-## Licencia
+Developed by reverse engineering real hardware. Bit map cross-checked against IRremoteESP8266 (the reference project for HVAC IR protocols).
+
+## License
 
 [MIT](LICENSE)

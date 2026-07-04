@@ -1,4 +1,4 @@
-"""Config flow de Daitsu IR."""
+"""Daitsu IR config flow."""
 from __future__ import annotations
 
 from typing import Any
@@ -48,14 +48,14 @@ USER_SCHEMA = vol.Schema(
 
 
 class DaitsuIrConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Alta de un AA Daitsu por IR."""
+    """Set up a Daitsu AC over IR."""
 
     VERSION = 1
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Paso inicial: nombre, blaster remote y formato del codigo."""
+        """Initial step: name, remote blaster and code format."""
         errors: dict[str, str] = {}
         if user_input is not None:
             await self.async_set_unique_id(slugify(user_input[CONF_NAME]))
@@ -71,17 +71,17 @@ class DaitsuIrConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> DaitsuIrOptionsFlow:
-        """Devuelve el flujo de opciones."""
+        """Return the options flow."""
         return DaitsuIrOptionsFlow()
 
 
 class DaitsuIrOptionsFlow(OptionsFlow):
-    """Reconfiguracion de remote y formato (la base ya expone config_entry)."""
+    """Reconfiguration of remote and format (the base already exposes config_entry)."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Unico paso de opciones."""
+        """Single options step."""
         if user_input is not None:
             return self.async_create_entry(data=user_input)
 

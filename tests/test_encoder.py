@@ -1,7 +1,7 @@
-"""Verificador standalone del encoder IR Daitsu/Gree.
+"""Standalone verifier for the Daitsu/Gree IR encoder.
 
-Sin pytest: asserts + print. Importa encoder.py via importlib desde su ruta.
-Ejecutar: python3 tests/test_encoder.py
+No pytest: asserts + print. Imports encoder.py via importlib from its path.
+Run: python3 tests/test_encoder.py
 """
 import base64
 import importlib.util
@@ -48,7 +48,7 @@ def checksum_ok(state):
 # ---------------------------------------------------------------------------
 print("1. Golden states (bytes exactos)")
 
-# (a) cool/on/fan low/swing arriba/28C/todo off
+# (a) cool/on/fan low/swing up/28C/everything off
 state_a = enc.build_state_bytes(
     mode=enc.MODE_COOL, power=True, fan=enc.FAN_LOW,
     swing=enc.SWING_UP, temp=28,
@@ -56,7 +56,7 @@ state_a = enc.build_state_bytes(
 GOLD_A = [0x19, 0x0C, 0x40, 0x50, 0x02, 0x20, 0x00, 0x10]
 check("(a) 28C on", state_a == GOLD_A, f"-> {hexs(state_a)}")
 
-# (b) igual pero power off
+# (b) same but power off
 state_b = enc.build_state_bytes(
     mode=enc.MODE_COOL, power=False, fan=enc.FAN_LOW,
     swing=enc.SWING_UP, temp=28,
@@ -64,7 +64,7 @@ state_b = enc.build_state_bytes(
 GOLD_B = [0x11, 0x0C, 0x00, 0x50, 0x02, 0x20, 0x00, 0x90]
 check("(b) 28C off", state_b == GOLD_B, f"-> {hexs(state_b)}")
 
-# (c) cool/on/low/arriba/24C/luz on
+# (c) cool/on/low/up/24C/light on
 state_c = enc.build_state_bytes(
     mode=enc.MODE_COOL, power=True, fan=enc.FAN_LOW,
     swing=enc.SWING_UP, temp=24, light=True,
@@ -72,7 +72,7 @@ state_c = enc.build_state_bytes(
 GOLD_C = [0x19, 0x08, 0x60, 0x50, 0x02, 0x20, 0x00, 0xD0]
 check("(c) 24C luz", state_c == GOLD_C, f"-> {hexs(state_c)}")
 
-# (d) cool/on/fan auto/abajo/24C/luz on
+# (d) cool/on/fan auto/down/24C/light on
 state_d = enc.build_state_bytes(
     mode=enc.MODE_COOL, power=True, fan=enc.FAN_AUTO,
     swing=enc.SWING_DOWN, temp=24, light=True,
@@ -176,8 +176,8 @@ pulses = enc.bytes_to_pulses(state_a)
 check("header 9000,4500", pulses[:2] == [9000, 4500], f"-> {pulses[:4]}")
 check("cierre 30000", pulses[-1] == 30000, f"-> {pulses[-2:]}")
 
-# Longitud: 2 (header) + 35 bits * 2 (32 + conector 010) + 2 (mark+gap 20000)
-#           + 32 bits * 2 + 2 (mark+30000) = 140
+# Length: 2 (header) + 35 bits * 2 (32 + connector 010) + 2 (mark+gap 20000)
+#         + 32 bits * 2 + 2 (mark+30000) = 140
 check("longitud 140", len(pulses) == 140, f"-> {len(pulses)}")
 
 gaps = [p for p in pulses if 19000 <= p <= 21000]
@@ -187,7 +187,7 @@ check("gap tras bloque 1 (pos 73)", idx_gap == 2 + 35 * 2 + 1, f"-> idx {idx_gap
 check("mark antes del gap", pulses[idx_gap - 1] == 610,
       f"-> {pulses[idx_gap - 1]}")
 
-# Conector 0,1,0 tras los 32 bits del bloque 1
+# Connector 0,1,0 after the 32 bits of block 1
 con = [pulses[2 + 32 * 2 + 1], pulses[2 + 33 * 2 + 1], pulses[2 + 34 * 2 + 1]]
 check("conector 010", con == [610, 1665, 610], f"-> {con}")
 
@@ -206,17 +206,17 @@ blk = enc.encode(
      "swing": enc.SWING_UP, "temp": 28},
     enc.FORMATO_BROADLINK_B64,
 )
-# Nota: el 3er caracter base64 codifica los 2 bits altos del byte bajo de la
-# longitud (aqui 148 = 0x94 -> 'C'); "JgA" solo ocurre con longitudes cuyo
-# byte bajo < 64, no es propiedad del formato Broadlink. Se verifica el
-# prefijo real (0x26 0x00) y la coherencia de longitud mas abajo.
+# Note: the 3rd base64 character encodes the 2 high bits of the low byte of
+# the length (here 148 = 0x94 -> 'C'); "JgA" only occurs with lengths whose
+# low byte < 64, it is not a property of the Broadlink format. The real
+# prefix (0x26 0x00) and the length consistency are checked below.
 check("broadlink prefijo b64:Jg", blk.startswith("b64:Jg"), f"-> {blk[:12]}")
 
 packet = base64.b64decode(blk[len("b64:"):])
 check("cabecera 0x26 0x00", packet[0] == 0x26 and packet[1] == 0x00,
       f"-> {packet[:2].hex()}")
 longitud = int.from_bytes(packet[2:4], "little")
-# El campo len cuenta solo los bytes de pulsos: excluye cabecera (4) y 0d05 (2)
+# The len field counts only the pulse bytes: excludes header (4) and 0d05 (2)
 check("longitud little-endian coherente", longitud == len(packet) - 6,
       f"-> campo {longitud}, real {len(packet) - 6}")
 check("termina en 0x0d 0x05", packet[-2:] == b"\x0d\x05",
@@ -242,11 +242,11 @@ check("dry fuerza fan low", (state_dry[0] >> 4) & 0x03 == enc.FAN_LOW,
 # ---------------------------------------------------------------------------
 print("9. Timers (golden vectors de capturas reales; deltas en minutos)")
 
-# Estado base de las capturas: cool, fan low, swing arriba, 28C, todo off
+# Base state of the captures: cool, fan low, swing up, 28C, everything off
 BASE_TIMER = dict(mode=enc.MODE_COOL, fan=enc.FAN_LOW, swing=enc.SWING_UP, temp=28)
 
 TIMER_VECTORS = [
-    # (nombre, extra kwargs, paquete1 esperado, paquete2 esperado)
+    # (name, extra kwargs, expected packet1, expected packet2)
     ("V1 on  T-OFF=60", dict(power=True, timer_off_min=60),
      [0x19, 0x8C, 0x41, 0x50, 0x02, 0x20, 0x00, 0x20],
      [0x19, 0x8C, 0x41, 0x60, 0x00, 0xC8, 0x03, 0xC1]),
@@ -271,11 +271,11 @@ for nombre, extra, gold1, gold2 in TIMER_VECTORS:
     check(f"{nombre} P1", p1 == gold1, f"-> {hexs(p1)} (esperado {hexs(gold1)})")
     check(f"{nombre} P2", p2 == gold2, f"-> {hexs(p2)} (esperado {hexs(gold2)})")
 
-# V7: sin timers, build_state_bytes devuelve UNA trama identica a la de siempre
+# V7: without timers, build_state_bytes returns ONE frame identical to the usual one
 v7 = enc.build_state_bytes(**BASE_TIMER, power=True)
 check("V7 sin timers = golden (a)", v7 == GOLD_A, f"-> {hexs(v7)}")
 
-# Estructura de pulsos de la trama doble: 280 pulsos, gaps 40000/30000
+# Pulse structure of the double frame: 280 pulses, gaps 40000/30000
 packs = enc.build_state_bytes(**BASE_TIMER, power=True, timer_off_min=60)
 pulses2 = enc.packets_to_pulses(packs)
 check("doble: 280 pulsos", len(pulses2) == 280, f"-> {len(pulses2)}")
@@ -291,20 +291,20 @@ check("doble: dos gaps 20000", pulses2.count(20000) == 2,
 check("doble: un unico gap 40000", pulses2.count(40000) == 1,
       f"-> {pulses2.count(40000)}")
 
-# Sin timer la estructura sigue siendo la de siempre (140 pulsos, 1 header)
+# Without timer the structure remains the usual one (140 pulses, 1 header)
 pulses_plana = enc.bytes_to_pulses(enc.build_state_bytes(**BASE_TIMER, power=True))
 check("sin timer: 140 pulsos", len(pulses_plana) == 140, f"-> {len(pulses_plana)}")
 check("sin timer: identica a la del estado (a)", pulses_plana == pulses,
       "-> difiere de la trama de la seccion 6")
 
-# Checksums en ambos paquetes para 10 combinaciones aleatorias estado+timers
+# Checksums in both packets for 10 random state+timer combinations
 rng_t = random.Random(20260704)
 timers_ok = True
 for i in range(10):
     con_on = rng_t.random() < 0.5
     con_off = rng_t.random() < 0.5
     if not con_on and not con_off:
-        con_off = True  # al menos un timer armado para forzar trama doble
+        con_off = True  # at least one timer armed to force a double frame
     kwargs = dict(
         mode=rng_t.choice(MODES),
         power=rng_t.random() < 0.5,
@@ -330,14 +330,14 @@ for i in range(10):
             FAILS.append(f"checksum timer aleatorio #{i} {etiqueta}: {hexs(paquete)}")
 check("10 checksums aleatorios con timers (ambos paquetes)", timers_ok)
 
-# encode() con timer produce trama doble en tuya_raw
+# encode() with timer produces a double frame in tuya_raw
 tuya2 = enc.encode({**{"mode": enc.MODE_COOL, "power": True, "fan": enc.FAN_LOW,
                        "swing": enc.SWING_UP, "temp": 28},
                     "timer_off_min": 60}, enc.FORMATO_TUYA_RAW)
 check("encode timer tuya_raw 280 valores",
       len(tuya2[len("raw:"):].split(",")) == 280, f"-> {tuya2[:32]}")
 
-# Validacion de rango 1..1439
+# Range validation 1..1439
 rangos_ok = True
 for invalido in (0, -1, 1440, 100000):
     try:
