@@ -14,7 +14,7 @@
 
   const CARD_TAG = "daitsu-remote-card";
   const EDITOR_TAG = "daitsu-remote-card-editor";
-  const CARD_VERSION = "1.2.1";
+  const CARD_VERSION = "1.2.2";
 
   // translation_key de los switch hermanos que define la integración daitsu_ir
   const SWITCH_KEYS = ["turbo", "xfan", "light", "sleep"];
@@ -587,12 +587,13 @@
       r.fan.disabled = lock || !(a.fan_modes || []).length;
       r.swing.disabled = lock || !(a.swing_modes || []).length;
 
-      // Toggles de switches hermanos
+      // Toggles de switches hermanos (bloqueados con el AC apagado, como
+      // el resto de la botonera; solo power y timers operan en off)
       for (const key of SWITCH_KEYS) {
         const btn = r.toggles[key];
         const id = this._switches && this._switches[key];
         const sw = id && hass.states[id];
-        btn.disabled = !sw || sw.state === "unavailable";
+        btn.disabled = lock || !sw || sw.state === "unavailable";
         btn.classList.toggle("on", !!sw && sw.state === "on");
       }
 
